@@ -16,6 +16,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/handlertest"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
+	"github.com/grafana/sqlds/v5/pool"
 	"github.com/stretchr/testify/require"
 )
 
@@ -70,6 +71,11 @@ func (c *healthTestConn) Ping(context.Context) error { return c.pingErr }
 
 var healthTestDriverID uint64
 
+func newHealthTestPools(t *testing.T, pingErr error) *pool.Manager[struct{}, *sql.DB] {
+	db := newHealthTestDB(t, pingErr)
+	return pool.New(func(context.Context, struct{}) (*sql.DB, error) { return db, nil }, (*sql.DB).Close, pool.Options{})
+}
+
 func newHealthTestDB(t *testing.T, pingErr error) *sql.DB {
 	t.Helper()
 	name := fmt.Sprintf("mysql-health-test-%d", atomic.AddUint64(&healthTestDriverID, 1))
@@ -102,7 +108,7 @@ func TestCheckHealthReturnsVerboseDetailsForAdminsAndFallbackForOthers(t *testin
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			handler := &DataSourceHandler{
-				db:        newHealthTestDB(t, pingErr),
+				pools:     newHealthTestPools(t, pingErr),
 				log:       log.NewNullLogger(),
 				userError: userFacingError,
 			}
@@ -129,7 +135,7 @@ func TestCheckHealthReturnsVerboseDetailsForAdminsAndFallbackForOthers(t *testin
 }
 
 func TestCheckHealthReturnsOKForSuccessfulPing(t *testing.T) {
-	handler := &DataSourceHandler{db: newHealthTestDB(t, nil), log: log.NewNullLogger()}
+	handler := &DataSourceHandler{pools: newHealthTestPools(t, nil), log: log.NewNullLogger()}
 
 	result, err := handler.CheckHealth(context.Background(), &backend.CheckHealthRequest{})
 
@@ -142,8 +148,8 @@ func TestCheckHealthReturnsOKForSuccessfulPing(t *testing.T) {
 
 func TestCheckHealthMarksPingFailuresAsDownstream(t *testing.T) {
 	handler := &DataSourceHandler{
-		db:  newHealthTestDB(t, errors.New("ping failed")),
-		log: log.NewNullLogger(),
+		pools: newHealthTestPools(t, errors.New("ping failed")),
+		log:   log.NewNullLogger(),
 	}
 	middlewareTest := handlertest.NewHandlerMiddlewareTest(t)
 	var checkHealthContext context.Context
@@ -159,4 +165,53 @@ func TestCheckHealthMarksPingFailuresAsDownstream(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, backend.HealthStatusError, result.Status)
 	require.Equal(t, backend.ErrorSourceDownstream, backend.ErrorSourceFromContext(checkHealthContext))
+}
+
+func TestCheckHealthAfterDisposeReportsTheClosedPool(t *testing.T) {
+	handler := &DataSourceHandler{pools: newHealthTestPools(t, nil), log: log.NewNullLogger()}
+	res, err := handler.CheckHealth(context.Background(), &backend.CheckHealthRequest{})
+	require.NoError(t, err)
+	require.Equal(t, backend.HealthStatusOk, res.Status)
+
+	handler.Dispose()
+
+	res, err = handler.CheckHealth(context.Background(), &backend.CheckHealthRequest{
+		PluginContext: backend.PluginContext{User: &backend.User{Role: "Admin"}},
+	})
+	require.NoError(t, err)
+	require.Equal(t, backend.HealthStatusError, res.Status)
+	require.Contains(t, res.Message+string(res.JSONDetails), pool.ErrClosed.Error())
+}
+
+type passthroughMacros struct{}
+
+func (passthroughMacros) Interpolate(_ *backend.DataQuery, _ backend.TimeRange, sql string) (string, error) {
+	return sql, nil
+}
+
+func TestQueryDataReportsQueryAndPoolErrors(t *testing.T) {
+	handler := &DataSourceHandler{
+		pools:                  newHealthTestPools(t, nil),
+		log:                    log.NewNullLogger(),
+		macroEngine:            passthroughMacros{},
+		queryResultTransformer: &testQueryResultTransformer{},
+	}
+	query := func() backend.DataResponse {
+		resp, err := handler.QueryData(context.Background(), &backend.QueryDataRequest{
+			Queries: []backend.DataQuery{{RefID: "A", JSON: []byte(`{"rawSql":"SELECT 1","format":"table"}`)}},
+		})
+		require.NoError(t, err)
+		return resp.Responses["A"]
+	}
+
+	res := query()
+	require.Error(t, res.Error)
+	require.Contains(t, res.Error.Error(), "db query error")
+	require.Equal(t, backend.ErrorSourceDownstream, res.ErrorSource)
+
+	handler.Dispose()
+
+	res = query()
+	require.ErrorIs(t, res.Error, pool.ErrClosed)
+	require.Contains(t, res.Error.Error(), "retrieving database connection failed")
 }

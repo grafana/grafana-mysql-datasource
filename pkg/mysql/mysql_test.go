@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/grafana/sqlds/v5/pool"
 	"math/rand"
 	"os"
 	"testing"
@@ -1372,7 +1373,7 @@ func TestIntegrationMySQL(t *testing.T) {
 
 			queryResultTransformer := mysqlQueryResultTransformer{}
 
-			handler, err := sqleng.NewQueryDataHandler("", db, config, &queryResultTransformer, newMysqlMacroEngine(logger, ""), logger)
+			handler, err := sqleng.NewQueryDataHandler("", singlePool(db), config, &queryResultTransformer, newMysqlMacroEngine(logger, ""), logger)
 			require.NoError(t, err)
 
 			t.Run("When doing a table query that returns 2 rows should limit the result to 1 row", func(t *testing.T) {
@@ -1519,4 +1520,8 @@ func mySQLTestDBConnStr() string {
 		port = "3306"
 	}
 	return fmt.Sprintf("grafana:password@tcp(%s:%s)/grafana_ds_tests?collation=utf8mb4_unicode_ci&sql_mode=ANSI_QUOTES&parseTime=true&loc=UTC", host, port)
+}
+
+func singlePool(db *sql.DB) *pool.Manager[struct{}, *sql.DB] {
+	return pool.New(func(context.Context, struct{}) (*sql.DB, error) { return db, nil }, (*sql.DB).Close, pool.Options{})
 }
