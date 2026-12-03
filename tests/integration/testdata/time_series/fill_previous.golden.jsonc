@@ -6,7 +6,7 @@
 //          0,
 //          1
 //      ],
-//      "executedQueryString": "SELECT UNIX_TIMESTAMP(\"time\") DIV 300 * 300 AS \"time\",c,avg(v) AS \"v\" FROM tbl GROUP BY 1,2 ORDER BY 1,2"
+//      "executedQueryString": "SELECT UNIX_TIMESTAMP(`time`) DIV 300 * 300 AS \"time\",c,avg(v) AS \"v\" FROM tbl GROUP BY 1,2 ORDER BY 1,2"
 //  }
 //  Name: 
 //  Dimensions: 3 Fields by 7 Rows
@@ -17,11 +17,11 @@
 //  +-------------------------------+------------------+------------------+
 //  | 2023-12-24 14:15:00 +0000 UTC | null             | null             |
 //  | 2023-12-24 14:20:00 +0000 UTC | 15               | 115              |
-//  | 2023-12-24 14:25:00 +0000 UTC | null             | null             |
-//  | 2023-12-24 14:30:00 +0000 UTC | null             | null             |
+//  | 2023-12-24 14:25:00 +0000 UTC | 15               | 115              |
+//  | 2023-12-24 14:30:00 +0000 UTC | 15               | 115              |
 //  | 2023-12-24 14:35:00 +0000 UTC | 50               | 150              |
-//  | 2023-12-24 14:40:00 +0000 UTC | null             | null             |
-//  | 2023-12-24 14:45:00 +0000 UTC | null             | null             |
+//  | 2023-12-24 14:40:00 +0000 UTC | 50               | 150              |
+//  | 2023-12-24 14:45:00 +0000 UTC | 50               | 150              |
 //  +-------------------------------+------------------+------------------+
 //  
 //  
@@ -37,7 +37,7 @@
             0,
             1
           ],
-          "executedQueryString": "SELECT UNIX_TIMESTAMP(\"time\") DIV 300 * 300 AS \"time\",c,avg(v) AS \"v\" FROM tbl GROUP BY 1,2 ORDER BY 1,2"
+          "executedQueryString": "SELECT UNIX_TIMESTAMP(`time`) DIV 300 * 300 AS \"time\",c,avg(v) AS \"v\" FROM tbl GROUP BY 1,2 ORDER BY 1,2"
         },
         "fields": [
           {
@@ -85,20 +85,20 @@
           [
             null,
             15,
-            null,
-            null,
+            15,
+            15,
             50,
-            null,
-            null
+            50,
+            50
           ],
           [
             null,
             115,
-            null,
-            null,
+            115,
+            115,
             150,
-            null,
-            null
+            150,
+            150
           ]
         ]
       }

@@ -1,0 +1,103 @@
+name: mysql-integration
+
+x-healthcheck: &healthcheck
+  test: ["CMD-SHELL", "$$(command -v mysql || command -v mariadb) -h 127.0.0.1 -P 3306 -u grafana -ppassword -e 'select 1' grafana_ds_tests"]
+  interval: 2s
+  retries: 120
+
+x-mysql: &mysql
+  environment:
+    MYSQL_ROOT_PASSWORD: rootpass
+    MYSQL_DATABASE: grafana_ds_tests
+    MYSQL_USER: grafana
+    MYSQL_PASSWORD: password
+  healthcheck: *healthcheck
+
+x-mariadb: &mariadb
+  environment:
+    MARIADB_ROOT_PASSWORD: rootpass
+    MARIADB_DATABASE: grafana_ds_tests
+    MARIADB_USER: grafana
+    MARIADB_PASSWORD: password
+  healthcheck: *healthcheck
+
+services:
+  mysql-5.7:
+    <<: *mysql
+    image: mysql:5.7@sha256:4bc6bc963e6d8443453676cae56536f4b8156d78bae03c0145cbe47c2aad73bb
+    platform: linux/amd64
+    ports:
+      - "127.0.0.1:35057:3306"
+
+  mysql-8.0:
+    <<: *mysql
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+    ports:
+      - "127.0.0.1:35080:3306"
+
+  mysql-8.4:
+    <<: *mysql
+    image: mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
+    ports:
+      - "127.0.0.1:35084:3306"
+
+  mysql-9:
+    <<: *mysql
+    image: mysql:9@sha256:c9a3824e69ce61f18b2573ec26639904bd83e772e922439523729983d0d12330
+    ports:
+      - "127.0.0.1:35090:3306"
+
+  mariadb-10.5:
+    <<: *mariadb
+    image: mariadb:10.5@sha256:a530aeeefd82f4fa5150f391b6c75462140904780338766f6b03acecb1cca3ce
+    ports:
+      - "127.0.0.1:35105:3306"
+
+  mariadb-10.6:
+    <<: *mariadb
+    image: mariadb:10.6@sha256:75079c0fb96894284d00d035bc4bef94234814f6f6c28b79877bc69d3285d760
+    ports:
+      - "127.0.0.1:35106:3306"
+
+  mariadb-10.11:
+    <<: *mariadb
+    image: mariadb:10.11@sha256:aed943ea1f5904cc600bc1459fb25fe09b1a4cf76b6c1ef9a65af57a8b9f1738
+    ports:
+      - "127.0.0.1:35111:3306"
+
+  mariadb-11.4:
+    <<: *mariadb
+    image: mariadb:11.4@sha256:221c31c85c2243416cd7067326bc803694243bcf1d1edd3e655bee3e3124a476
+    ports:
+      - "127.0.0.1:35114:3306"
+
+  mariadb-11.8:
+    <<: *mariadb
+    image: mariadb:11.8@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24
+    ports:
+      - "127.0.0.1:35118:3306"
+
+  mariadb-12:
+    <<: *mariadb
+    image: mariadb:12@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba
+    ports:
+      - "127.0.0.1:35120:3306"
+
+  percona-5.7:
+    <<: *mysql
+    image: percona/percona-server:5.7@sha256:b973fc67a6a8ade0a2b90d8beb689a51c5bc9e5dfd4631c0e9046542e59b37eb
+    platform: linux/amd64
+    ports:
+      - "127.0.0.1:35257:3306"
+
+  percona-8.0:
+    <<: *mysql
+    image: percona/percona-server:8.0@sha256:a4ba7d1afd325f40bc6d65b6455fb4f15388638dfa39e3b85f9755755fd9ec2d
+    ports:
+      - "127.0.0.1:35280:3306"
+
+  percona-8.4:
+    <<: *mysql
+    image: percona/percona-server:8.4@sha256:6df6ad036805caca8a6c6dd6e41e9ed3b376f72dc66a8be8ee65045f1d221c04
+    ports:
+      - "127.0.0.1:35284:3306"
