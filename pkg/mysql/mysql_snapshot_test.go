@@ -175,7 +175,7 @@ func TestIntegrationMySQLSnapshots(t *testing.T) {
 				RowLimit:          1000000,
 			}
 
-			handler, err := sqleng.NewQueryDataHandler("", db, config, &rowTransformer, newMysqlMacroEngine(logger, ""), logger)
+			handler, err := sqleng.NewQueryDataHandler("", singlePool(db), config, &rowTransformer, newMysqlMacroEngine(logger, ""), logger)
 
 			require.NoError(t, err)
 

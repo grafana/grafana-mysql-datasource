@@ -2,6 +2,7 @@ package sqleng
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -15,7 +16,9 @@ const mysqlConfigurationDocsURL = "https://grafana.com/docs/grafana/latest/datas
 const mysqlErrorDocsURL = "https://dev.mysql.com/doc/mysql-errors/8.4/en/"
 
 func (e *DataSourceHandler) CheckHealth(ctx context.Context, req *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {
-	err := e.db.Ping()
+	err := e.pools.With(ctx, struct{}{}, func(db *sql.DB) error {
+		return db.Ping()
+	})
 	if err != nil {
 		// The SDK handler middleware initializes the error-source context.
 		_ = backend.WithDownstreamErrorSource(ctx)
