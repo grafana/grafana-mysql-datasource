@@ -1,19 +1,18 @@
 //  🌟 This was machine generated.  Do not edit. 🌟
 //  
 //  Frame[0] {
-//      "type": "timeseries-wide",
 //      "typeVersion": [
 //          0,
-//          1
+//          0
 //      ],
-//      "executedQueryString": "SELECT UNIX_TIMESTAMP(\"time\") DIV 300 * 300 AS \"time\",c,avg(v) AS \"v\" FROM tbl GROUP BY 1,2 ORDER BY 1,2"
+//      "executedQueryString": "SELECT UNIX_TIMESTAMP(`time`) DIV 300 * 300 AS \"time\",avg(v1) AS \"v1\", avg(v2) AS \"v2\" FROM tbl GROUP BY 1 ORDER BY 1"
 //  }
 //  Name: 
 //  Dimensions: 3 Fields by 7 Rows
 //  +-------------------------------+------------------+------------------+
-//  | Name: Time                    | Name: v          | Name: v          |
-//  | Labels:                       | Labels: c=a      | Labels: c=b      |
-//  | Type: []time.Time             | Type: []*float64 | Type: []*float64 |
+//  | Name: Time                    | Name: v1         | Name: v2         |
+//  | Labels:                       | Labels:          | Labels:          |
+//  | Type: []*time.Time            | Type: []*float64 | Type: []*float64 |
 //  +-------------------------------+------------------+------------------+
 //  | 2023-12-24 14:15:00 +0000 UTC | 27               | 27               |
 //  | 2023-12-24 14:20:00 +0000 UTC | 15               | 115              |
@@ -32,41 +31,35 @@
     {
       "schema": {
         "meta": {
-          "type": "timeseries-wide",
           "typeVersion": [
             0,
-            1
+            0
           ],
-          "executedQueryString": "SELECT UNIX_TIMESTAMP(\"time\") DIV 300 * 300 AS \"time\",c,avg(v) AS \"v\" FROM tbl GROUP BY 1,2 ORDER BY 1,2"
+          "executedQueryString": "SELECT UNIX_TIMESTAMP(`time`) DIV 300 * 300 AS \"time\",avg(v1) AS \"v1\", avg(v2) AS \"v2\" FROM tbl GROUP BY 1 ORDER BY 1"
         },
         "fields": [
           {
             "name": "Time",
             "type": "time",
             "typeInfo": {
-              "frame": "time.Time"
+              "frame": "time.Time",
+              "nullable": true
             }
           },
           {
-            "name": "v",
+            "name": "v1",
             "type": "number",
             "typeInfo": {
               "frame": "float64",
               "nullable": true
-            },
-            "labels": {
-              "c": "a"
             }
           },
           {
-            "name": "v",
+            "name": "v2",
             "type": "number",
             "typeInfo": {
               "frame": "float64",
               "nullable": true
-            },
-            "labels": {
-              "c": "b"
             }
           }
         ]

@@ -1,5 +1,5 @@
--- SELECT $__timeGroupAlias("time",5m,NULL),c,avg(v) AS "v" FROM tbl GROUP BY 1,2 ORDER BY 1,2
--- tests fill-mode=null
+-- SELECT $__timeGroupAlias(`time`,5m,previous),c,avg(v) AS "v" FROM tbl GROUP BY 1,2 ORDER BY 1,2
+-- tests fill-mode=previous
 CREATE TABLE tbl (
     `time` timestamp NOT NULL,
     v double precision,
