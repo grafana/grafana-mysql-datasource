@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Chore: Add dsconfig schema for MySQL data source ([#176](https://github.com/grafana/grafana-mysql-datasource/pull/176))
+
 ## 13.1.8
 
 - Fix security vulnerabilities in golang.org/x/net, moment, ip-address, fast-uri and glob
