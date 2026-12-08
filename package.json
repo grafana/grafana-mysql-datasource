@@ -1,6 +1,6 @@
 {
   "name": "mysql",
-  "version": "13.1.7",
+  "version": "13.1.8",
   "description": "MySQL datasource for Grafana",
   "scripts": {
     "build": "webpack -c ./webpack.config.ts --env production",
