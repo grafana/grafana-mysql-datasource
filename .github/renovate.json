@@ -1,4 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>grafana/grafana-renovate-config//presets/data-sources/base"]
+  "extends": ["github>grafana/grafana-renovate-config//presets/data-sources/base"],
+  "packageRules": [
+    {
+      "description": "Keep each integration test server on its version. A person adds a new version by hand.",
+      "matchFileNames": ["tests/integration/docker-compose.yaml"],
+      "matchUpdateTypes": ["major", "minor", "patch"],
+      "enabled": false
+    }
+  ]
 }

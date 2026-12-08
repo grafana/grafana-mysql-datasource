@@ -79,6 +79,31 @@ npm run server
 npm run e2e
 ```
 
+## Integration tests
+
+The integration tests run the plugin backend against 13 MySQL, MariaDB and Percona Server versions. `tests/integration/docker-compose.yaml` lists them. Docker must be running.
+
+```shell
+docker compose -f tests/integration/docker-compose.yaml up -d --wait
+go test -race -tags integration -count=1 -timeout 5m -v ./tests/integration/...
+```
+
+To test one version, start only its server:
+
+```shell
+docker compose -f tests/integration/docker-compose.yaml up -d --wait mysql-8.4
+```
+
+The tests skip each server that is not up, and give its name. The `-v` flag shows these skip messages. If no server is up, the run fails. CI sets `REQUIRE_ALL_SERVERS=1`, so that a missing server fails the run.
+
+The MySQL 5.7 and Percona Server 5.7 images are for `linux/amd64` only. On Apple silicon, Docker runs them with emulation, and they start more slowly.
+
+To stop the servers and remove their data:
+
+```shell
+docker compose -f tests/integration/docker-compose.yaml down -v
+```
+
 ## Release
 
 You need commit access to the repository to publish a release.
