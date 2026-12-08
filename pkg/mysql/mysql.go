@@ -24,6 +24,7 @@ import (
 
 	"github.com/grafana/grafana-mysql-datasource/pkg/mysql/sqleng"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
+	"github.com/grafana/sqlds/v5/pool"
 )
 
 const (
@@ -148,16 +149,23 @@ func NewInstanceSettings(logger log.Logger) datasource.InstanceFactoryFunc {
 			userError: userFacingDefaultError,
 		}
 
-		db, err := sql.Open("mysql", cnnstr)
+		dsn, err := mysql.ParseDSN(cnnstr)
 		if err != nil {
 			return nil, categorizedInstanceError(ctx, sqleng.HealthErrorCategoryConfig, instanceConfigErrorMessage)
 		}
+		pools := pool.New(func(context.Context, struct{}) (*sql.DB, error) {
+			connector, err := mysql.NewConnector(dsn)
+			if err != nil {
+				return nil, err
+			}
+			db := sql.OpenDB(connector)
+			db.SetMaxOpenConns(config.DSInfo.JsonData.MaxOpenConns)
+			db.SetMaxIdleConns(config.DSInfo.JsonData.MaxIdleConns)
+			db.SetConnMaxLifetime(time.Duration(config.DSInfo.JsonData.ConnMaxLifetime) * time.Second)
+			return db, nil
+		}, (*sql.DB).Close, pool.Options{})
 
-		db.SetMaxOpenConns(config.DSInfo.JsonData.MaxOpenConns)
-		db.SetMaxIdleConns(config.DSInfo.JsonData.MaxIdleConns)
-		db.SetConnMaxLifetime(time.Duration(config.DSInfo.JsonData.ConnMaxLifetime) * time.Second)
-
-		return sqleng.NewQueryDataHandler(userFacingDefaultError, db, config, &rowTransformer, newMysqlMacroEngine(logger, userFacingDefaultError), logger)
+		return sqleng.NewQueryDataHandler(userFacingDefaultError, pools, config, &rowTransformer, newMysqlMacroEngine(logger, userFacingDefaultError), logger)
 	}
 }
 

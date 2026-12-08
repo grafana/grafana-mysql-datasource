@@ -19,6 +19,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
 	"github.com/grafana/grafana-plugin-sdk-go/data"
 	"github.com/grafana/grafana-plugin-sdk-go/data/sqlutil"
+	"github.com/grafana/sqlds/v5/pool"
 )
 
 // MetaKeyExecutedQueryString is the key where the executed query should get stored
@@ -81,7 +82,7 @@ type DataPluginConfiguration struct {
 type DataSourceHandler struct {
 	macroEngine            SQLMacroEngine
 	queryResultTransformer SqlQueryResultTransformer
-	db                     *sql.DB
+	pools                  *pool.Manager[struct{}, *sql.DB]
 	timeColumnNames        []string
 	metricColumnTypes      []string
 	log                    log.Logger
@@ -113,7 +114,7 @@ func (e *DataSourceHandler) TransformQueryError(logger log.Logger, err error) er
 	return e.queryResultTransformer.TransformQueryError(logger, err)
 }
 
-func NewQueryDataHandler(userFacingDefaultError string, db *sql.DB, config DataPluginConfiguration, queryResultTransformer SqlQueryResultTransformer,
+func NewQueryDataHandler(userFacingDefaultError string, pools *pool.Manager[struct{}, *sql.DB], config DataPluginConfiguration, queryResultTransformer SqlQueryResultTransformer,
 	macroEngine SQLMacroEngine, log log.Logger) (*DataSourceHandler, error) {
 	queryDataHandler := DataSourceHandler{
 		queryResultTransformer: queryResultTransformer,
@@ -133,7 +134,7 @@ func NewQueryDataHandler(userFacingDefaultError string, db *sql.DB, config DataP
 		queryDataHandler.metricColumnTypes = config.MetricColumnTypes
 	}
 
-	queryDataHandler.db = db
+	queryDataHandler.pools = pools
 	return &queryDataHandler, nil
 }
 
@@ -144,8 +145,8 @@ type DBDataResponse struct {
 
 func (e *DataSourceHandler) Dispose() {
 	e.log.Debug("Disposing DB...")
-	if e.db != nil {
-		if err := e.db.Close(); err != nil {
+	if e.pools != nil {
+		if err := e.pools.Close(); err != nil {
 			e.log.Error("Failed to dispose db", "error", err)
 		}
 	}
@@ -257,28 +258,41 @@ func (e *DataSourceHandler) executeQuery(query backend.DataQuery, wg *sync.WaitG
 	}
 	interpolatedQuery += sqlCommenterTag
 
-	rows, err := e.db.QueryContext(queryContext, interpolatedQuery)
-	if err != nil {
-		errAppendDebug("db query error", e.TransformQueryError(logger, err), interpolatedQuery, backend.ErrorSourceDownstream)
-		return
-	}
-	defer func() {
-		if err := rows.Close(); err != nil {
-			logger.Warn("Failed to close rows", "err", err)
+	var qm *dataQueryModel
+	var frame *data.Frame
+	reported := false
+	err = e.pools.With(queryContext, struct{}{}, func(db *sql.DB) error {
+		rows, err := db.QueryContext(queryContext, interpolatedQuery)
+		if err != nil {
+			errAppendDebug("db query error", e.TransformQueryError(logger, err), interpolatedQuery, backend.ErrorSourceDownstream)
+			reported = true
+			return nil
 		}
-	}()
+		defer func() {
+			if err := rows.Close(); err != nil {
+				logger.Warn("Failed to close rows", "err", err)
+			}
+		}()
 
-	qm, err := e.newProcessCfg(query, queryContext, rows, interpolatedQuery)
+		if qm, err = e.newProcessCfg(query, queryContext, rows, interpolatedQuery); err != nil {
+			errAppendDebug("failed to get configurations", err, interpolatedQuery, backend.ErrorSourcePlugin)
+			reported = true
+			return nil
+		}
+
+		// Convert row.Rows to dataframe
+		stringConverters := e.queryResultTransformer.GetConverterList()
+		if frame, err = sqlutil.FrameFromRows(rows, e.rowLimit, sqlutil.ToConverters(stringConverters...)...); err != nil {
+			errAppendDebug("convert frame from rows error", err, interpolatedQuery, backend.ErrorSourcePlugin)
+			reported = true
+		}
+		return nil
+	})
 	if err != nil {
-		errAppendDebug("failed to get configurations", err, interpolatedQuery, backend.ErrorSourcePlugin)
+		errAppendDebug("retrieving database connection failed", e.TransformQueryError(logger, err), interpolatedQuery, backend.ErrorSourcePlugin)
 		return
 	}
-
-	// Convert row.Rows to dataframe
-	stringConverters := e.queryResultTransformer.GetConverterList()
-	frame, err := sqlutil.FrameFromRows(rows, e.rowLimit, sqlutil.ToConverters(stringConverters...)...)
-	if err != nil {
-		errAppendDebug("convert frame from rows error", err, interpolatedQuery, backend.ErrorSourcePlugin)
+	if reported {
 		return
 	}
 
