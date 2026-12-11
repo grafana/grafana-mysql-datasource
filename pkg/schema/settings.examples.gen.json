@@ -115,6 +115,27 @@
         }
       }
     },
+    "connectionString": {
+      "summary": "Connection string",
+      "value": {
+        "apiVersion": "mysql.datasource.grafana.app/v0alpha1",
+        "kind": "DataSource",
+        "metadata": {
+          "name": "mysql"
+        },
+        "secure": {
+          "connectionString": {
+            "create": "${GRAFANA_MYSQL_CONNECTION_STRING}"
+          }
+        },
+        "spec": {
+          "jsonData": {
+            "connectionType": "connectionString"
+          },
+          "title": "MySQL"
+        }
+      }
+    },
     "privateCA": {
       "summary": "Verify the server with a private CA",
       "value": {
