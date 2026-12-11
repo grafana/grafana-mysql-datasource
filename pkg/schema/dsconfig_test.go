@@ -24,6 +24,7 @@ func jsonDataModel() any {
 		TLSServerName     string  `json:"serverName"`
 		Timeout           float64 `json:"timeout"`
 		KeepAlive         float64 `json:"keepAlive"`
+		ConnectionString  string  `json:"connectionString"`
 	}
 	fields := reflect.VisibleFields(reflect.TypeFor[editorAndSDKSettings]())
 	for _, field := range reflect.VisibleFields(reflect.TypeFor[sqleng.JsonData]()) {
@@ -43,7 +44,7 @@ func TestPlugin(t *testing.T) {
 		ID:                "mysql",
 		ConfigSchemaJSON:  configSchemaJSON,
 		SettingsJSONModel: jsonDataModel(),
-		SecureKeys:        []string{"password", "tlsCACert", "tlsClientCert", "tlsClientKey", "secureSocksProxyPassword"},
+		SecureKeys:        []string{"password", "tlsCACert", "tlsClientCert", "tlsClientKey", "secureSocksProxyPassword", "connectionString"},
 		SettingsExamples: &pluginschema.SettingsExamples{Examples: map[string]*spec3.Example{
 			"":           example("MySQL over TCP", "localhost:3306", nil, "password"),
 			"unixSocket": example("Passwordless local account over a Unix socket", "/var/run/mysqld/mysqld.sock", nil),
@@ -51,9 +52,10 @@ func TestPlugin(t *testing.T) {
 			"clientTLS":  example("Mutual TLS with system trust roots", "localhost:3306", []string{"tlsAuth"}, "password", "tlsClientCert", "tlsClientKey"),
 			"clientTLSWithCA": example("Mutual TLS with a private CA", "localhost:3306", []string{"tlsAuth", "tlsAuthWithCACert"},
 				"password", "tlsClientCert", "tlsClientKey", "tlsCACert"),
-			"skipVerify":     example("TLS without server certificate verification", "localhost:3306", []string{"tlsSkipVerify"}, "password"),
-			"cleartextAuth":  example("Cleartext password authentication over verified TLS", "localhost:3306", []string{"allowCleartextPasswords", "tlsAuthWithCACert"}, "password", "tlsCACert"),
-			"privateNetwork": example("TCP through Private Data Source Connect", "mysql.internal:3306", []string{"enableSecureSocksProxy"}, "password"),
+			"skipVerify":       example("TLS without server certificate verification", "localhost:3306", []string{"tlsSkipVerify"}, "password"),
+			"cleartextAuth":    example("Cleartext password authentication over verified TLS", "localhost:3306", []string{"allowCleartextPasswords", "tlsAuthWithCACert"}, "password", "tlsCACert"),
+			"privateNetwork":   example("TCP through Private Data Source Connect", "mysql.internal:3306", []string{"enableSecureSocksProxy"}, "password"),
+			"connectionString": connectionStringExample(),
 		}},
 	})
 }
@@ -81,4 +83,20 @@ func example(summary, host string, switches []string, secrets ...string) *spec3.
 		value["secure"] = secure
 	}
 	return &spec3.Example{ExampleProps: spec3.ExampleProps{Summary: summary, Value: value}}
+}
+
+func connectionStringExample() *spec3.Example {
+	value := map[string]any{
+		"apiVersion": "mysql.datasource.grafana.app/v0alpha1",
+		"kind":       "DataSource",
+		"metadata":   map[string]string{"name": "mysql"},
+		"spec": map[string]any{
+			"title":    "MySQL",
+			"jsonData": map[string]any{"connectionType": "connectionString"},
+		},
+		"secure": map[string]map[string]string{
+			"connectionString": {"create": "${GRAFANA_MYSQL_CONNECTION_STRING}"},
+		},
+	}
+	return &spec3.Example{ExampleProps: spec3.ExampleProps{Summary: "Connection string", Value: value}}
 }

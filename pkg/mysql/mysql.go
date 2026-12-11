@@ -72,8 +72,19 @@ func NewInstanceSettings(logger log.Logger) datasource.InstanceFactoryFunc {
 			DecryptedSecureJSONData: settings.DecryptedSecureJSONData,
 		}
 
+		var connCfg *mysql.Config
+		if jsonData.ConnectionType == connectionTypeConnectionString {
+			connCfg, err = parseConnectionString(dsInfo.DecryptedSecureJSONData[secureConnectionStringKey])
+			if err != nil {
+				return nil, categorizedInstanceError(ctx, sqleng.HealthErrorCategoryConfig, instanceConnectionStringErrorMessage)
+			}
+			applyConnectionStringToDSInfo(&dsInfo, connCfg)
+		}
+
 		protocol := "tcp"
-		if strings.HasPrefix(dsInfo.URL, "/") {
+		if connCfg != nil {
+			protocol = connCfg.Net
+		} else if strings.HasPrefix(dsInfo.URL, "/") {
 			protocol = "unix"
 		}
 
@@ -96,18 +107,6 @@ func NewInstanceSettings(logger log.Logger) datasource.InstanceFactoryFunc {
 			}
 		}
 
-		cnnstr := fmt.Sprintf("%s:%s@%s(%s)/%s?collation=utf8mb4_unicode_ci&parseTime=true&loc=UTC&allowNativePasswords=true",
-			characterEscape(dsInfo.User, ":"),
-			dsInfo.DecryptedSecureJSONData["password"],
-			protocol,
-			characterEscape(dsInfo.URL, ")"),
-			characterEscape(dsInfo.Database, "?"),
-		)
-
-		if dsInfo.JsonData.AllowCleartextPasswords {
-			cnnstr += "&allowCleartextPasswords=true"
-		}
-
 		opts, err := settings.HTTPClientOptions(ctx)
 		if err != nil {
 			return nil, categorizedInstanceError(ctx, sqleng.HealthErrorCategoryConfig, instanceConfigErrorMessage)
@@ -118,18 +117,23 @@ func NewInstanceSettings(logger log.Logger) datasource.InstanceFactoryFunc {
 			return nil, categorizedInstanceError(ctx, sqleng.HealthErrorCategoryTLS, instanceTLSErrorMessage)
 		}
 
+		tlsMode := ""
 		if tlsConfig.RootCAs != nil || len(tlsConfig.Certificates) > 0 {
-			tlsConfigString := fmt.Sprintf("ds%d", settings.ID)
-			if err := mysql.RegisterTLSConfig(tlsConfigString, tlsConfig); err != nil {
+			tlsMode = fmt.Sprintf("ds%d", settings.ID)
+			if err := mysql.RegisterTLSConfig(tlsMode, tlsConfig); err != nil {
 				return nil, categorizedInstanceError(ctx, sqleng.HealthErrorCategoryTLS, instanceTLSErrorMessage)
 			}
-			cnnstr += "&tls=" + tlsConfigString
 		} else if tlsConfig.InsecureSkipVerify {
-			cnnstr += "&tls=skip-verify"
+			tlsMode = "skip-verify"
 		}
 
-		if dsInfo.JsonData.Timezone != "" {
-			cnnstr += fmt.Sprintf("&time_zone='%s'", url.QueryEscape(dsInfo.JsonData.Timezone))
+		var cnnstr string
+		if connCfg != nil {
+			connCfg.Net = protocol
+			applyEnforcedSettings(connCfg, jsonData, tlsMode)
+			cnnstr = connCfg.FormatDSN()
+		} else {
+			cnnstr = buildParamsDSN(dsInfo, protocol, tlsMode)
 		}
 
 		config := sqleng.DataPluginConfiguration{
@@ -159,6 +163,31 @@ func NewInstanceSettings(logger log.Logger) datasource.InstanceFactoryFunc {
 
 		return sqleng.NewQueryDataHandler(userFacingDefaultError, db, config, &rowTransformer, newMysqlMacroEngine(logger, userFacingDefaultError), logger)
 	}
+}
+
+// buildParamsDSN builds the connection string from the individual datasource fields.
+func buildParamsDSN(dsInfo sqleng.DataSourceInfo, protocol, tlsMode string) string {
+	cnnstr := fmt.Sprintf("%s:%s@%s(%s)/%s?collation=utf8mb4_unicode_ci&parseTime=true&loc=UTC&allowNativePasswords=true",
+		characterEscape(dsInfo.User, ":"),
+		dsInfo.DecryptedSecureJSONData["password"],
+		protocol,
+		characterEscape(dsInfo.URL, ")"),
+		characterEscape(dsInfo.Database, "?"),
+	)
+
+	if dsInfo.JsonData.AllowCleartextPasswords {
+		cnnstr += "&allowCleartextPasswords=true"
+	}
+
+	if tlsMode != "" {
+		cnnstr += "&tls=" + tlsMode
+	}
+
+	if dsInfo.JsonData.Timezone != "" {
+		cnnstr += fmt.Sprintf("&time_zone='%s'", url.QueryEscape(dsInfo.JsonData.Timezone))
+	}
+
+	return cnnstr
 }
 
 type mysqlQueryResultTransformer struct {
