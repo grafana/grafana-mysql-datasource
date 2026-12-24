@@ -58,6 +58,7 @@ type JsonData struct {
 	SecureDSProxyUsername   string `json:"secureSocksProxyUsername"`
 	AllowCleartextPasswords bool   `json:"allowCleartextPasswords"`
 	AuthenticationType      string `json:"authenticationType"`
+	ConnectionType          string `json:"connectionType"`
 }
 
 type DataSourceInfo struct {
