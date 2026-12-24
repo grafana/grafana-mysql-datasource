@@ -520,6 +520,54 @@ describe('MySQLDatasource', () => {
       expect(ds.targetContainsTemplate(query)).toBeFalsy();
     });
   });
+
+  describe('When crypto.randomUUID is unavailable (plain-HTTP origin)', () => {
+    it('should still return fields when fetchFields is called', async () => {
+      // Crypto.randomUUID() only exists in secure contexts. On a plain-HTTP
+      // origin (e.g. Grafana on a LAN IP) it is undefined, so building the
+      // fields refId with it throws before any request is made and the query
+      // builder column dropdowns stay empty (grafana/grafana#139785).
+      // generateUUID() falls back to crypto.getRandomValues, so it keeps working.
+      const originalRandomUUID = crypto.randomUUID;
+      Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true });
+      try {
+        const { ds } = setupTestContext({});
+        // Answer the fields request under whatever refId the datasource sends.
+        fetchMock.mockImplementation((options: { data: { queries: Array<{ refId: string }> } }) => {
+          const refId = options.data.queries[0].refId;
+          expect(refId.startsWith('fields-')).toBe(true);
+          return of(
+            createFetchResponse({
+              results: {
+                [refId]: {
+                  refId,
+                  frames: [
+                    dataFrameToJSON(
+                      createDataFrame({
+                        fields: [
+                          { name: 'column_name', type: FieldType.string, values: ['id', 'val'] },
+                          { name: 'data_type', type: FieldType.string, values: ['int', 'varchar'] },
+                        ],
+                      })
+                    ),
+                  ],
+                },
+              },
+            })
+          );
+        });
+        const results = await ds.fetchFields({ refId: 'x', table: 't', dataset: 'd' });
+        expect(results.length).toBe(2);
+        expect(results[0].name).toBe('id');
+        expect(results[0].type).toBe('int');
+        expect(results[1].name).toBe('val');
+        expect(results[1].type).toBe('varchar');
+      } finally {
+        Object.defineProperty(crypto, 'randomUUID', { value: originalRandomUUID, configurable: true });
+        jest.spyOn(crypto, 'randomUUID').mockReturnValue(uid);
+      }
+    });
+  });
 });
 
 const createFetchResponse = <T>(data: T): FetchResponse<T> => ({
