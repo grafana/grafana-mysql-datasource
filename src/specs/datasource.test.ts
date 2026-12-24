@@ -171,6 +171,66 @@ describe('MySQLDatasource', () => {
       expect(results[2].value).toBe('test3');
       expect(results[2].type).toBe('bool');
     });
+
+    it('should return a list of fields when crypto.randomUUID is unavailable', async () => {
+      // Plain-HTTP Grafana (LAN IP / Raspberry Pi) is not a secure context, so
+      // crypto.randomUUID is undefined. generateUUID() must still produce a refId.
+      const originalRandomUUID = crypto.randomUUID;
+      Object.defineProperty(globalThis.crypto, 'randomUUID', {
+        configurable: true,
+        value: undefined,
+      });
+
+      try {
+        fetchMock.mockImplementation((options: { data?: { queries?: Array<{ refId?: string }> } }) => {
+          const refId = options.data?.queries?.[0]?.refId ?? 'fields';
+          expect(refId.startsWith('fields-')).toBe(true);
+          expect(refId.includes('undefined')).toBe(false);
+
+          return of(
+            createFetchResponse({
+              results: {
+                [refId]: {
+                  refId,
+                  frames: [
+                    dataFrameToJSON(
+                      createDataFrame({
+                        fields: [
+                          { name: 'column_name', type: FieldType.string, values: ['id'] },
+                          { name: 'data_type', type: FieldType.string, values: ['int'] },
+                        ],
+                      })
+                    ),
+                  ],
+                },
+              },
+            })
+          );
+        });
+
+        const instanceSettings = {
+          jsonData: {
+            defaultProject: 'testproject',
+          },
+        } as unknown as DataSourceInstanceSettings<MySQLOptions>;
+        const ds = new MySqlDatasource(instanceSettings);
+        const results = await ds.fetchFields({
+          refId: 'fields',
+          table: 'table',
+          dataset: 'dataset',
+        });
+
+        expect(results.length).toBe(1);
+        expect(results[0].label).toBe('id');
+        expect(results[0].type).toBe('int');
+      } finally {
+        Object.defineProperty(globalThis.crypto, 'randomUUID', {
+          configurable: true,
+          value: originalRandomUUID,
+        });
+        jest.spyOn(crypto, 'randomUUID').mockReturnValue(uid);
+      }
+    });
   });
 
   describe('When performing metricFindQuery that returns multiple string fields', () => {
