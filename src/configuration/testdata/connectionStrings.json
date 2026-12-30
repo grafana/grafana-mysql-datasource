@@ -1,0 +1,147 @@
+{
+  "valid": [
+    {
+      "name": "go DSN",
+      "raw": "root:secret@tcp(db.example.com:3307)/metrics?sql_mode=ANSI",
+      "redacted": "root:****@tcp(db.example.com:3307)/metrics?sql_mode=ANSI",
+      "protocol": "tcp",
+      "host": "db.example.com",
+      "port": "3307",
+      "user": "root",
+      "password": "secret",
+      "database": "metrics",
+      "params": { "sql_mode": "ANSI" }
+    },
+    {
+      "name": "go DSN with default port",
+      "raw": "root:secret@tcp(localhost)/metrics",
+      "redacted": "root:****@tcp(localhost)/metrics",
+      "protocol": "tcp",
+      "host": "localhost",
+      "port": "3306",
+      "user": "root",
+      "password": "secret",
+      "database": "metrics",
+      "params": {}
+    },
+    {
+      "name": "go DSN with unix socket",
+      "raw": "root:secret@unix(/var/run/mysqld.sock)/metrics",
+      "redacted": "root:****@unix(/var/run/mysqld.sock)/metrics",
+      "protocol": "unix",
+      "host": "/var/run/mysqld.sock",
+      "port": "",
+      "user": "root",
+      "password": "secret",
+      "database": "metrics",
+      "params": {}
+    },
+    {
+      "name": "go DSN password with special characters",
+      "raw": "root:p@ss:w/rd@tcp(localhost:3306)/metrics",
+      "redacted": "root:****@tcp(localhost:3306)/metrics",
+      "protocol": "tcp",
+      "host": "localhost",
+      "port": "3306",
+      "user": "root",
+      "password": "p@ss:w/rd",
+      "database": "metrics",
+      "params": {}
+    },
+    {
+      "name": "go DSN without password",
+      "raw": "root@tcp(localhost:3306)/metrics?tls=preferred",
+      "redacted": "root@tcp(localhost:3306)/metrics?tls=preferred",
+      "protocol": "tcp",
+      "host": "localhost",
+      "port": "3306",
+      "user": "root",
+      "password": "",
+      "database": "metrics",
+      "params": { "tls": "preferred" }
+    },
+    {
+      "name": "URL",
+      "raw": "mysql://root:secret@db.example.com:3307/metrics?sql_mode=ANSI",
+      "redacted": "mysql://root:****@db.example.com:3307/metrics?sql_mode=ANSI",
+      "protocol": "tcp",
+      "host": "db.example.com",
+      "port": "3307",
+      "user": "root",
+      "password": "secret",
+      "database": "metrics",
+      "params": { "sql_mode": "ANSI" }
+    },
+    {
+      "name": "URL with default port and encoded password",
+      "raw": "MySQL://root:p%40ss%2Fword@localhost/metrics",
+      "redacted": "MySQL://root:****@localhost/metrics",
+      "protocol": "tcp",
+      "host": "localhost",
+      "port": "3306",
+      "user": "root",
+      "password": "p@ss/word",
+      "database": "metrics",
+      "params": {}
+    },
+    {
+      "name": "URL with IPv6 host",
+      "raw": "mysql://root:secret@[::1]:3307/metrics",
+      "redacted": "mysql://root:****@[::1]:3307/metrics",
+      "protocol": "tcp",
+      "host": "[::1]",
+      "port": "3307",
+      "user": "root",
+      "password": "secret",
+      "database": "metrics",
+      "params": {}
+    },
+    {
+      "name": "key/value with semicolons",
+      "raw": "Server=localhost; Port=3307; Uid=root; Pwd=se cret; Database=metrics; sql_mode=ANSI",
+      "redacted": "Server=localhost; Port=3307; Uid=root; Pwd=****; Database=metrics; sql_mode=ANSI",
+      "protocol": "tcp",
+      "host": "localhost",
+      "port": "3307",
+      "user": "root",
+      "password": "se cret",
+      "database": "metrics",
+      "params": { "sql_mode": "ANSI" }
+    },
+    {
+      "name": "key/value with spaces",
+      "raw": "host=localhost user=root password=secret dbname=metrics",
+      "redacted": "host=localhost user=root password=**** dbname=metrics",
+      "protocol": "tcp",
+      "host": "localhost",
+      "port": "3306",
+      "user": "root",
+      "password": "secret",
+      "database": "metrics",
+      "params": {}
+    },
+    {
+      "name": "key/value with unix socket",
+      "raw": "host=/var/run/mysqld.sock;user=root",
+      "redacted": "host=/var/run/mysqld.sock;user=root",
+      "protocol": "unix",
+      "host": "/var/run/mysqld.sock",
+      "port": "",
+      "user": "root",
+      "password": "",
+      "database": "",
+      "params": {}
+    }
+  ],
+  "invalid": [
+    { "name": "empty", "raw": "   " },
+    { "name": "unsupported scheme", "raw": "postgresql://root:s3cr3t-value@localhost/metrics" },
+    { "name": "malformed DSN", "raw": "root:s3cr3t-value@tcp(localhost:3306" },
+    { "name": "unsupported protocol", "raw": "root:s3cr3t-value@pipe(name)/metrics" },
+    { "name": "custom dial network", "raw": "root:s3cr3t-value@proxy-abc(localhost)/metrics" },
+    { "name": "named TLS config", "raw": "root:s3cr3t-value@tcp(localhost)/metrics?tls=ds1" },
+    { "name": "key/value without host", "raw": "user=root;password=s3cr3t-value" },
+    { "name": "key/value malformed pair", "raw": "host=localhost;s3cr3t-value" },
+    { "name": "URL without host", "raw": "mysql:///metrics" }
+  ]
+}

@@ -16,6 +16,7 @@ import {
   Icon,
   Input,
   Label,
+  RadioButtonGroup,
   SecretInput,
   SecureSocksProxySettings,
   Stack,
@@ -23,13 +24,21 @@ import {
   Tooltip,
 } from '@grafana/ui';
 
-import { type MySQLOptions } from '../types';
+import { type ConnectionType, type MySQLOptions, type MySQLSecureOptions } from '../types';
 
-export const ConfigurationEditor = (props: DataSourcePluginOptionsEditorProps<MySQLOptions>) => {
+import { ConnectionStringSettings } from './ConnectionStringSettings';
+
+const CONNECTION_TYPE_OPTIONS: Array<{ label: string; value: ConnectionType }> = [
+  { label: 'Parameters', value: 'params' },
+  { label: 'Connection string', value: 'connectionString' },
+];
+
+export const ConfigurationEditor = (props: DataSourcePluginOptionsEditorProps<MySQLOptions, MySQLSecureOptions>) => {
   const [isOpen, setIsOpen] = useState(true);
 
   const { options, onOptionsChange } = props;
   const jsonData = options.jsonData;
+  const isConnectionString = jsonData.connectionType === 'connectionString';
 
   useMigrateDatabaseFields(props);
 
@@ -74,26 +83,40 @@ export const ConfigurationEditor = (props: DataSourcePluginOptionsEditorProps<My
 
       <ConfigSection title="Connection">
         <Stack direction="column" gap={2}>
-          <Field noMargin label="Host URL" required>
-            <Input
-              width={WIDTH_LONG}
-              name="host"
-              type="text"
-              value={options.url || ''}
-              placeholder="localhost:3306"
-              onChange={onDSOptionChanged('url')}
+          <Field noMargin label="Connection method">
+            <RadioButtonGroup
+              options={CONNECTION_TYPE_OPTIONS}
+              value={jsonData.connectionType ?? 'params'}
+              onChange={(value) => updateDatasourcePluginJsonDataOption(props, 'connectionType', value)}
             />
           </Field>
 
-          <Field noMargin label="Database name">
-            <Input
-              width={WIDTH_LONG}
-              name="database"
-              value={jsonData.database || ''}
-              placeholder="Database"
-              onChange={onUpdateDatasourceJsonDataOption(props, 'database')}
-            />
-          </Field>
+          {isConnectionString ? (
+            <ConnectionStringSettings {...props} width={WIDTH_LONG} />
+          ) : (
+            <>
+              <Field noMargin label="Host URL" required>
+                <Input
+                  width={WIDTH_LONG}
+                  name="host"
+                  type="text"
+                  value={options.url || ''}
+                  placeholder="localhost:3306"
+                  onChange={onDSOptionChanged('url')}
+                />
+              </Field>
+
+              <Field noMargin label="Database name">
+                <Input
+                  width={WIDTH_LONG}
+                  name="database"
+                  value={jsonData.database || ''}
+                  placeholder="Database"
+                  onChange={onUpdateDatasourceJsonDataOption(props, 'database')}
+                />
+              </Field>
+            </>
+          )}
         </Stack>
       </ConfigSection>
 
@@ -101,24 +124,28 @@ export const ConfigurationEditor = (props: DataSourcePluginOptionsEditorProps<My
 
       <ConfigSection title="Authentication">
         <Stack direction="column" gap={2}>
-          <Field noMargin label="Username" required>
-            <Input
-              width={WIDTH_LONG}
-              value={options.user || ''}
-              placeholder="Username"
-              onChange={onDSOptionChanged('user')}
-            />
-          </Field>
+          {!isConnectionString && (
+            <>
+              <Field noMargin label="Username" required>
+                <Input
+                  width={WIDTH_LONG}
+                  value={options.user || ''}
+                  placeholder="Username"
+                  onChange={onDSOptionChanged('user')}
+                />
+              </Field>
 
-          <Field noMargin label="Password">
-            <SecretInput
-              width={WIDTH_LONG}
-              placeholder="Password"
-              isConfigured={options.secureJsonFields && options.secureJsonFields.password}
-              onReset={onResetPassword}
-              onBlur={onUpdateDatasourceSecureJsonDataOption(props, 'password')}
-            />
-          </Field>
+              <Field noMargin label="Password">
+                <SecretInput
+                  width={WIDTH_LONG}
+                  placeholder="Password"
+                  isConfigured={options.secureJsonFields && options.secureJsonFields.password}
+                  onReset={onResetPassword}
+                  onBlur={onUpdateDatasourceSecureJsonDataOption(props, 'password')}
+                />
+              </Field>
+            </>
+          )}
 
           <Field
             noMargin

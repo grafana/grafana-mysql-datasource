@@ -20,6 +20,20 @@
               "description": "Maximum connection lifetime in whole seconds. A nonpositive value disables expiry. Defaults to the Grafana SQL connection lifetime.",
               "type": "number"
             },
+            "connectionString": {
+              "description": "Display copy of the connection string with the password redacted. Written by the editor and not used by the backend.",
+              "type": "string",
+              "x-dsconfig-depends-on": "false"
+            },
+            "connectionType": {
+              "description": "How connection details are provided. Parameters uses the individual host, database, user, and password fields. Connection string uses secureJsonData.connectionString and ignores those fields.",
+              "type": "string",
+              "default": "params",
+              "enum": [
+                "params",
+                "connectionString"
+              ]
+            },
             "database": {
               "description": "Default database for queries. If empty, the backend falls back to the legacy root database field.",
               "type": "string"
@@ -104,6 +118,10 @@
       {
         "key": "password",
         "description": "Password for the MySQL account. Omit it when the account authenticates without a password."
+      },
+      {
+        "key": "connectionString",
+        "description": "MySQL connection string as a Go DSN (user:pass@tcp(host:3306)/db), mysql:// URL, or key=value pairs. TLS certificates are configured separately."
       },
       {
         "key": "tlsClientCert",
@@ -237,6 +255,27 @@
             "title": "MySQL",
             "url": "localhost:3306",
             "user": "grafana"
+          }
+        }
+      },
+      "connectionString": {
+        "summary": "Connection string",
+        "value": {
+          "apiVersion": "mysql.datasource.grafana.app/v0alpha1",
+          "kind": "DataSource",
+          "metadata": {
+            "name": "mysql"
+          },
+          "secure": {
+            "connectionString": {
+              "create": "${GRAFANA_MYSQL_CONNECTION_STRING}"
+            }
+          },
+          "spec": {
+            "jsonData": {
+              "connectionType": "connectionString"
+            },
+            "title": "MySQL"
           }
         }
       },

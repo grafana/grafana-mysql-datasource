@@ -109,6 +109,21 @@ test.describe('Config editor', () => {
       });
     });
 
+    test('should pass health check with a connection string', async ({ createDataSourceConfigPage, page }) => {
+      const configPage = await createDataSourceConfigPage({ type: 'mysql' });
+      await page.getByRole('radio', { name: 'Connection string' }).check({ force: true });
+      await expect(page.getByPlaceholder('localhost:3306')).toBeHidden();
+      await expect(page.getByPlaceholder('Username')).toBeHidden();
+
+      const input = page.getByLabel('Connection string', { exact: true });
+      await input.fill(`mysql://${DS_USER}:${encodeURIComponent(DS_PASSWORD)}@${DS_HOST}:${DS_PORT}/${DS_DATABASE}`);
+      await input.blur();
+      await expect(page.getByTestId('connection-string-feedback')).toContainText(DS_HOST);
+
+      await configPage.saveAndTest();
+      await expect(configPage).toHaveAlert('success', { hasText: 'Database Connection OK', timeout: 15000 });
+    });
+
     test('should show error alert when backend is unreachable', async ({ createDataSourceConfigPage, page }) => {
       const configPage = await createDataSourceConfigPage({ type: 'mysql' });
       await page.getByPlaceholder('localhost:3306').fill('unreachable.invalid:3306');

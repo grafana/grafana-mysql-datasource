@@ -54,6 +54,54 @@
   ],
   "fields": [
     {
+      "id": "jsonData_connectionType",
+      "key": "connectionType",
+      "label": "Connection method",
+      "description": "How connection details are provided. Parameters uses the individual host, database, user, and password fields. Connection string uses secureJsonData.connectionString and ignores those fields.",
+      "valueType": "string",
+      "target": "jsonData",
+      "defaultValue": "params",
+      "ui": {
+        "component": "radio",
+        "options": [
+          {
+            "label": "Parameters",
+            "value": "params"
+          },
+          {
+            "label": "Connection string",
+            "value": "connectionString"
+          }
+        ]
+      }
+    },
+    {
+      "id": "secureJsonData_connectionString",
+      "key": "connectionString",
+      "label": "Connection string",
+      "description": "MySQL connection string as a Go DSN (user:pass@tcp(host:3306)/db), mysql:// URL, or key=value pairs. TLS certificates are configured separately.",
+      "valueType": "string",
+      "target": "secureJsonData",
+      "dependsOn": "jsonData_connectionType == 'connectionString'",
+      "requiredWhen": "jsonData_connectionType == 'connectionString'",
+      "ui": {
+        "component": "input",
+        "placeholder": "user:password@tcp(localhost:3306)/database"
+      }
+    },
+    {
+      "id": "jsonData_connectionString",
+      "key": "connectionString",
+      "label": "Connection string (redacted)",
+      "description": "Display copy of the connection string with the password redacted. Written by the editor and not used by the backend.",
+      "valueType": "string",
+      "target": "jsonData",
+      "dependsOn": "false",
+      "ui": {
+        "component": "input"
+      }
+    },
+    {
       "id": "sqleng_settings.database",
       "key": "database",
       "label": "Database name",
@@ -256,6 +304,9 @@
       "title": "Connection",
       "order": 1,
       "fieldRefs": [
+        "jsonData_connectionType",
+        "secureJsonData_connectionString",
+        "jsonData_connectionString",
         "sqleng_settings.url",
         "sqleng_settings.database"
       ]
